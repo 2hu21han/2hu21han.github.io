@@ -1,0 +1,7 @@
+# 只上传网站本身；本机排版工具、说明文档和检查脚本不公开。
+.DS_Store
+_check/
+README.md
+layout.html
+assets/layout.js
+assets/layout.css
