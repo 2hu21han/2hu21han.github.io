@@ -238,8 +238,8 @@
     titleEn.lang = 'en';
     heading.append(element('h1', '', project.title), titleEn);
     const metadata = element('dl', 'work-meta text-panel');
-    const values = [['YEAR', project.year], ['CATEGORY', project.category], ['ROLE', project.role], ['TOOLS', (project.tools || []).join(' / ')]];
-    values.forEach(function (entry) {
+    const values = [['YEAR', project.year], ['CATEGORY', project.category], ['ROLE', project.role], ['AWARD', project.award], ['TOOLS', (project.tools || []).join(' / ')]];
+    values.filter(function (entry) { return entry[1]; }).forEach(function (entry) {
       const pair = element('div');
       const label = element('dt', '', entry[0]);
       label.lang = 'en';

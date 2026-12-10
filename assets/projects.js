@@ -113,6 +113,50 @@ window.PROJECTS = [
     cover: "images/loptto-cover.jpg",
     images: ["images/loptto-01.jpg", "images/loptto-02.jpg", "images/loptto-03.jpg", "images/loptto-04.jpg", "images/loptto-05.jpg"],
     home: { col: 2, row: 3, w: 2, h: 3, tone: "#C9C3B6" }
+  },
+  {
+    id: "carpanelli",
+    title: "Carpanelli 椅",
+    titleEn: "Progetto Carpanelli",
+    category: "Furniture Design",
+    year: "2024–2025",
+    role: "独立完成",
+    award: "Ideas4Wood 决赛入围",
+    tools: ["Rhino", "KeyShot", "Illustrator", "Photoshop"],
+    summary: "产品设计课上为意大利家具品牌 Carpanelli 做的一把矮椅。整个框架由圆截面的金属弯管组成，两段框架在座面下方用一个环扣连在一起。这件作品进入了 Ideas4Wood 的决赛。",
+    description: "动手之前，我先整理了一批意大利家具品牌的椅子，包括 Turri、EmmeMobili、Porro、Bonaldo、Molteni&C、Poliform、Cassina、B&B Italia 等。看得越多，越发现好椅子常常赢在一个处理得很干净的细节上：Bonaldo 的 Remo 把前后腿连成一对船桨，Molteni&C 的 Woody 整体胶合，看不到一颗螺丝。\n\n草图从很散的线条开始，有一体成型的曲面壳，也有折线和弯管，最后留下的是一根管子弯出整个轮廓的做法：两侧是落地的雪橇形底框，靠背和座面挂在另一段框架上。\n\n两段框架交汇的地方，我没有让它们简单地碰在一起，而是让一根管子绕着另一根弯出一个环，把两部分扣住。这个环扣是整把椅子的重点，我单独做了白模和近景渲染来推敲它的大小和弧度。\n\n椅子坐得比较低，适合放松地靠着。座面和靠背做了深酒红和黑色两个版本，金属框架是深色的。",
+    cover: "images/carpanelli-cover.jpg",
+    images: ["images/carpanelli-05.jpg", "images/carpanelli-04.jpg", "images/carpanelli-02.jpg", "images/carpanelli-03.jpg", "images/carpanelli-01.jpg"],
+    home: { col: 15, row: 6, w: 1, h: 1, tone: "#E6E4E1" }
+  },
+  {
+    id: "nuvola",
+    title: "NUVOLA 云纹",
+    titleEn: "Nuvola",
+    category: "Surface Design",
+    year: "2025–2026",
+    role: "独立完成",
+    award: "ALPI 官方提名",
+    tools: ["Rhino", "KeyShot", "Illustrator", "Photoshop"],
+    summary: "为 Tabu 主办的 Ideas 4 Wood 竞赛（第八届，2025/26）设计的墙面纹样。我从无穷符号 ∞ 出发，一圈圈叠出一片安静的云。这件作品获得了 ALPI 的官方提名。",
+    description: "Nuvola 在意大利语里是「云」。最开始的单元是一个无穷符号：一笔画下去没有起点和终点，很适合做可以无限重复的纹样。\n\n我先把 ∞ 排成网格，得到一片互相咬合的圆；再把它换成多重同心线，旋转、叠合成花瓣一样的圆形单元。单元之间连起来，就成了一串串起伏的云头。这一步参考了东方传统纹样里的云纹和海浪，它们也是用重复的圆弧表现流动的东西。\n\n颜色取自荷花自然、偏灰的色调，六个相近的色阶从 #FFF5DE 过渡到 #D9C6B0。纹样和底色只差一点点，是一种柔和的同色效果，有节奏，但很安静。\n\n我希望它放在当代的室内里不抢东西，给空间带来一点温度和安静。最后做了一张起居空间的墙面效果图。",
+    cover: "images/nuvola-cover.jpg",
+    images: ["images/nuvola-04.jpg", "images/nuvola-01.jpg", "images/nuvola-02.jpg", "images/nuvola-03.jpg"],
+    home: { col: 6, row: 2, w: 1, h: 1, tone: "#B9AA9C" }
+  },
+  {
+    id: "porada",
+    title: "Domino 书架再设计",
+    titleEn: "Domino Spirale · Porada",
+    category: "Design Management",
+    year: "2024–2025",
+    role: "小组合作 · 负责方案设计、建模渲染、尺寸图与分镜",
+    tools: ["Rhino", "KeyShot", "Illustrator", "Photoshop"],
+    summary: "设计管理课的小组作业：为意大利家具品牌 Porada 的经典书架 Domino 提一个改进方案。我们按照「设计驱动式创新」的思路，不只改造型，也给它一个新的意义。",
+    description: "Porada 1968 年创立于意大利 Cabiate，以实木家具和「木匠精神」著称。Domino 是设计师 Tarcisio Colzani 为它设计的模块化书架，立杆从地面撑到天花板，格子可以转动，空间开放、功能好用。但我们也觉得它的材料比较普通，缺少手工的温度；形态以直线和几何为主，少了一点有机的表情。\n\n理论上我们参考了 Roberto Verganti 的《设计驱动式创新》：创新不一定来自市场需求，也可以来自重新定义一件产品在人们生活里的意义。我们提出的方向叫 Domino Spirale（螺旋 Domino）：换用胡桃木、樱桃木或回收旧木这类更有手工和历史感的木材，把木匠精神重新放到前面；整体结构从直线变成螺旋，像一棵一边生长一边盘旋的树。\n\n螺旋在这里也是一个比喻：书和物件一层层积累，知识、记忆和手艺也是这样一圈圈往上长。它保留了原来 Domino 对空间的自由，同时多了雕塑感。\n\n方案落成两个版本。Axis 延续了顶天立地的立杆，浅色木格和姜黄色盒子沿着立杆错开排列；Timber Twist 用一根木质中柱，红、黄、蓝紫色的盒子绕着它螺旋上升。我们为两个版本画了尺寸图和室内效果图，还做了一组分镜，讲一个人从发现、靠近到沉浸在这件书架里的过程。",
+    cover: "images/porada-cover.jpg",
+    images: ["images/porada-02.jpg", "images/porada-01.jpg", "images/porada-04.jpg", "images/porada-03.jpg", "images/porada-05.jpg"],
+    home: { col: 13, row: 5, w: 1, h: 1, tone: "#E8E2D8" }
   }
 ];
 
