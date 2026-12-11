@@ -157,6 +157,20 @@ window.PROJECTS = [
     cover: "images/porada-cover.jpg",
     images: ["images/porada-02.jpg", "images/porada-01.jpg", "images/porada-04.jpg", "images/porada-03.jpg", "images/porada-05.jpg"],
     home: { col: 13, row: 5, w: 1, h: 1, tone: "#E8E2D8" }
+  },
+  {
+    id: "pensieri",
+    title: "挂念 圣诞明信片",
+    titleEn: "Pensieri Appesi",
+    category: "Product & Packaging",
+    year: "2026",
+    role: "独立完成",
+    tools: ["Rhino", "Blender", "Photoshop", "Figma"],
+    summary: "一套七款的米兰圣诞明信片。卡片一半用来写信，另一半是激光切割的纸零件，取下来插接成立体挂饰，可以挂上圣诞树。「挂念」这个名字，就是把想念真正挂起来。",
+    description: "普通明信片读完，往往就被收进抽屉，祝福停在拆信的那一刻。我希望这份心意能留得久一点，于是在卡片上加了一组可以拆下、拼装的小挂饰：收卡人不只是读信，还要拆、拼、挂，和寄卡人一起把这件礼物完成。\n\n工艺上我更熟悉 3D 打印，但圣诞礼品从备货到下架往往只有一两个月，3D 打印在产能、良率和误差上的不确定性太大。我转向了之前没做过的激光切割纸艺：材料便宜、精度高、打样快，平放就能寄送。\n\n七款造型最早画在方格本上：米兰大教堂、斯福尔扎城堡、埃马努埃莱二世长廊三处地标，米兰人过节必吃的潘妮托尼，再加上星星、圣诞树和圣诞球。先用剪影把每一款定下来，再进入建模、插槽和刀模。\n\n卡片 235 × 120 mm，用 0.6 mm 厚的奶油色棉浆卡纸，红绿双色凸版压印。左侧信件区沿齿孔掰下，可以单独保存；右侧零件用 0.7 mm 的连接点固定在卡上，手指一顶就能取下，再沿 0.64 mm 的插槽对插，不用胶。插接有两种：大教堂和城堡是两片十字对插，其余五款是三片 60° 插接。\n\n长廊的拱门做成了相框，尺寸从一张 Instax Mini 相纸倒推：照片插进去只露出画面，白边全部藏在框后，四角的斜缝卡住相纸，照片随时可以换。\n\n主推的版本零件完全留白，由寄卡人或收卡人自己画，每一枚都不一样。我请几位朋友以真正使用它的心态各画了一款，用在展示里。考虑到有人不想动笔，我也做了一版预印圣诞花纹的。\n\n包装延续同样的视觉：单张装进牛皮纸信封，外面套一条镂空零件剪影的棉纸腰封；七款礼盒是一个镂空七个剪影的抽屉盒。全部用纸，不用塑料。最后我为卡片和包装画了工程图与刀模图，并按 1,000 和 5,000 张两档估算了成本和售价。",
+    cover: "images/pensieri-cover.jpg",
+    images: ["images/pensieri-01.jpg", "images/pensieri-02.jpg", "images/pensieri-03.jpg", "images/pensieri-04.jpg", "images/pensieri-05.jpg", "images/pensieri-06.jpg", "images/pensieri-07.jpg", "images/pensieri-08.jpg"],
+    home: { col: 12, row: 6, w: 1, h: 1, tone: "#3E3628" }
   }
 ];
 
