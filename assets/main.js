@@ -38,11 +38,428 @@
     return english && english.charAt(0) !== '[' ? english : project.title;
   }
 
-  // 同一字号即时换名；重复文字仅用于无缝滚动，不进入读屏名称。
-  function setFooterTitle(text) {
+  // 底部大字换名用「矢量变形」：把新旧名字的字形轮廓逐条配对，
+  // 每条轮廓重采样成同样多的点，逐点插值，笔画始终是清晰的矢量边缘。
+  const VMORPH = {
+    duration: 700,
+    samples: 72,         // 每条轮廓的采样点数
+    wave: .35,           // 从左到右依次开始变形，占总时长的比例
+    ease: function (t) { return (1 - Math.cos(Math.PI * t)) / 2; },
+    // 变形途中改指另一张图：每个点带着当前的速度和方向，平滑地拐向新名字，
+    // 不会先刹停再起步（三次 Hermite 曲线，起点速度等于转向前的速度，终点停稳）。
+    retarget: { duration: 550, wave: 0, ease: function (t) { return t * t * (3 - 2 * t); } }
+  };
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const glyphRingCache = {};
+  let vmorph = null;
+
+  // 把字形路径（M/L/H/V/Q/Z，字体单位）展平成折线轮廓。
+  function glyphRings(character) {
+    if (glyphRingCache[character]) return glyphRingCache[character];
+    const data = window.FOOTER_GLYPHS;
+    const source = data && data.glyphs[character];
+    if (source === undefined) return null;
+    const tokens = source.match(/[MLHVQZ]|-?\d*\.?\d+/g) || [];
+    const rings = [];
+    let ring = null;
+    let x = 0;
+    let y = 0;
+    let command = '';
+    let index = 0;
+    function number() { return parseFloat(tokens[index++]); }
+    while (index < tokens.length) {
+      if (/[MLHVQZ]/.test(tokens[index])) command = tokens[index++];
+      if (command === 'M') {
+        x = number(); y = number();
+        ring = [[x, y]];
+        rings.push(ring);
+        command = 'L';
+      } else if (command === 'L') {
+        x = number(); y = number();
+        ring.push([x, y]);
+      } else if (command === 'H') {
+        x = number();
+        ring.push([x, y]);
+      } else if (command === 'V') {
+        y = number();
+        ring.push([x, y]);
+      } else if (command === 'Q') {
+        const cx = number();
+        const cy = number();
+        const ex = number();
+        const ey = number();
+        for (let step = 1; step <= 6; step += 1) {
+          const t = step / 6;
+          const u = 1 - t;
+          ring.push([u * u * x + 2 * u * t * cx + t * t * ex, u * u * y + 2 * u * t * cy + t * t * ey]);
+        }
+        x = ex; y = ey;
+      } else if (command === 'Z') {
+        command = '';
+      } else {
+        index += 1;
+      }
+    }
+    glyphRingCache[character] = rings.filter(function (points) { return points.length > 2; });
+    return glyphRingCache[character];
+  }
+
+  function ringArea(points) {
+    let area = 0;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) area += points[j][0] * points[i][1] - points[i][0] * points[j][1];
+    return area / 2;
+  }
+
+  // 按弧长把轮廓重采样成固定点数，方便两条轮廓逐点对应。
+  function resample(points, count) {
+    const lengths = [0];
+    for (let i = 1; i <= points.length; i += 1) {
+      const a = points[i - 1];
+      const b = points[i % points.length];
+      lengths.push(lengths[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+    }
+    const total = lengths[points.length] || 1;
+    const result = [];
+    let segment = 0;
+    for (let k = 0; k < count; k += 1) {
+      const target = total * k / count;
+      while (segment < points.length - 1 && lengths[segment + 1] < target) segment += 1;
+      const a = points[segment];
+      const b = points[(segment + 1) % points.length];
+      const span = lengths[segment + 1] - lengths[segment] || 1;
+      const t = (target - lengths[segment]) / span;
+      result.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    return result;
+  }
+
+  function ringInfo(points, count) {
+    const sampled = resample(points, count);
+    let cx = 0;
+    let cy = 0;
+    sampled.forEach(function (point) { cx += point[0]; cy += point[1]; });
+    return { points: sampled, cx: cx / count, cy: cy / count, area: ringArea(points) };
+  }
+
+  // 每个名字的轮廓只量一次：在一份看不见的大字副本里排版，把每个字母换算成
+  // 相对文字轨道的像素坐标后存起来；换名时只需加上轨道当前的位移，不再临时测量。
+  let shapeCache = {};
+  let pairCache = {};
+  let shapeSize = '';
+  let measureBox = null;
+  let warmTitles = [];
+  let warmQueued = false;
+
+  function fontsReady() { return !document.fonts || document.fonts.status === 'loaded'; }
+
+  function footerShape(name, text) {
+    const data = window.FOOTER_GLYPHS;
+    const available = name.clientWidth;
+    const fontSize = window.getComputedStyle(name).fontSize;
+    const sizeKey = fontSize + '|' + available;
+    if (sizeKey !== shapeSize) {
+      // 窗口尺寸变了，旧的坐标全部作废，空闲时重新预算。
+      shapeCache = {};
+      pairCache = {};
+      shapeSize = sizeKey;
+      queueWarm();
+    }
+    if (shapeCache[text]) return shapeCache[text];
+    if (!measureBox || measureBox.parentNode !== name.parentNode) {
+      if (measureBox) measureBox.remove();
+      measureBox = name.cloneNode(true);
+      measureBox.querySelectorAll('svg').forEach(function (node) { node.remove(); });
+      if (!measureBox.querySelector('.footer-copy')) {
+        const extra = element('span', 'footer-word footer-copy');
+        measureBox.querySelector('.footer-track').appendChild(extra);
+      }
+      name.parentNode.appendChild(measureBox);
+    }
+    measureBox.className = name.className;
+    measureBox.classList.remove('marquee', 'marquee-hold', 'vmorphing');
+    measureBox.classList.add('footer-measure');
+    measureBox.style.cssText = name.style.cssText;
+    measureBox.style.width = available + 'px';
+    const word = measureBox.querySelector('.footer-word');
+    const copy = measureBox.querySelector('.footer-copy');
+    word.textContent = text;
+    copy.textContent = text;
+    const scrolling = available > 0 && word.getBoundingClientRect().width > available;
+    measureBox.classList.toggle('marquee', scrolling);
+    const origin = measureBox.querySelector('.footer-track').getBoundingClientRect();
+    const size = parseFloat(fontSize) || 100;
+    const scale = size / data.upm;
+    const ascent = data.ascent / data.upm * size;
+    const rings = [];
+    const range = document.createRange();
+    const parts = scrolling ? [word, copy] : [word];
+    for (const part of parts) {
+      const node = part.firstChild;
+      if (!node || node.nodeType !== 3) continue;
+      let offset = 0;
+      for (const character of Array.from(node.data)) {
+        const length = character.length;
+        if (!/\s/.test(character)) {
+          const shapes = glyphRings(character);
+          if (!shapes) return null;
+          range.setStart(node, offset);
+          range.setEnd(node, offset + length);
+          const rect = range.getBoundingClientRect();
+          const originX = rect.left - origin.left;
+          const baseline = rect.top - origin.top + ascent;
+          shapes.forEach(function (shape) {
+            rings.push(shape.map(function (point) { return [originX + point[0] * scale, baseline - point[1] * scale]; }));
+          });
+        }
+        offset += length;
+      }
+    }
+    const shape = rings.map(function (points) { return ringInfo(points, VMORPH.samples); });
+    if (fontsReady()) shapeCache[text] = shape;
+    return shape;
+  }
+
+  // 文字轨道相对大字容器的位移（滚动中的名字会随时间变化）。
+  function trackOffset(name) {
+    const box = name.getBoundingClientRect();
+    const track = name.querySelector('.footer-track').getBoundingClientRect();
+    return [track.left - box.left, track.top - box.top];
+  }
+
+  function cachedPairs(name, fromText, toText) {
+    const key = fromText + '\n' + toText;
+    if (pairCache[key]) return pairCache[key];
+    const from = footerShape(name, fromText);
+    const to = footerShape(name, toText);
+    if (!from || !to || !from.length || !to.length) return null;
+    const pairs = pairRings(from, to);
+    if (fontsReady()) pairCache[key] = pairs;
+    return pairs;
+  }
+
+  // 首页载入后趁浏览器空闲，把每个作品名和「Zihan Zhu」之间的变形都提前算好，
+  // 指向图片时只需查表，不会在图片开始过渡的那一帧卡一下。
+  function queueWarm() {
+    if (warmQueued || !warmTitles.length) return;
+    warmQueued = true;
+    const idle = window.requestIdleCallback || function (callback) { return window.setTimeout(callback, 50); };
+    const begin = function () {
+      const name = document.querySelector('.footer-name');
+      if (!name) return;
+      const jobs = [];
+      warmTitles.forEach(function (title) {
+        jobs.push(function () { cachedPairs(name, 'Zihan Zhu', title); });
+        jobs.push(function () { cachedPairs(name, title, 'Zihan Zhu'); });
+      });
+      function run(deadline) {
+        do {
+          jobs.shift()();
+        } while (jobs.length && deadline && deadline.timeRemaining && deadline.timeRemaining() > 6);
+        if (jobs.length) idle(run);
+        else warmQueued = false;
+      }
+      idle(run);
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(begin);
+    else begin();
+  }
+
+  function warmFooterMorph(titles) {
+    if (!window.FOOTER_GLYPHS || phone.matches || reducedMotion.matches) return;
+    warmTitles = titles.filter(function (title, index) { return title && titles.indexOf(title) === index && title !== 'Zihan Zhu'; });
+    queueWarm();
+  }
+
+  // 外轮廓配外轮廓、字腔配字腔，各自按横向顺序一一对应（每条轮廓只出现一次，
+  // 否则重叠的轮廓会把字腔填实）。多出来的轮廓从最近一对的位置缩成一点消失或从一点长出。
+  function pairRings(from, to) {
+    let biggest = null;
+    from.concat(to).forEach(function (ring) { if (!biggest || Math.abs(ring.area) > Math.abs(biggest.area)) biggest = ring; });
+    const sign = biggest ? Math.sign(biggest.area) : 1;
+    // 变形中途的轮廓可能自交、面积正负不可靠，所以沿用它出发时记下的「外轮廓 / 字腔」身份。
+    const isOuter = function (ring) { return typeof ring.outer === 'boolean' ? ring.outer : Math.sign(ring.area) === sign; };
+    const extent = function (list) {
+      let min = Infinity;
+      let max = -Infinity;
+      list.forEach(function (ring) { min = Math.min(min, ring.cx); max = Math.max(max, ring.cx); });
+      return { min: min, span: Math.max(max - min, 1) };
+    };
+    const fromExtent = extent(from);
+    const toExtent = extent(to);
+    const nx = function (ring, e) { return Math.min(1, Math.max(0, (ring.cx - e.min) / e.span)); };
+    const byX = function (a, b) { return a.cx - b.cx; };
+    const pairs = [];
+    [true, false].forEach(function (outer) {
+      const a = from.filter(function (ring) { return isOuter(ring) === outer; }).sort(byX);
+      const b = to.filter(function (ring) { return isOuter(ring) === outer; }).sort(byX);
+      const flip = a.length > b.length;
+      const small = flip ? b : a;
+      const large = flip ? a : b;
+      if (!small.length) {
+        large.forEach(function (ring) { pairs.push(flip ? [ring, collapse(ring, ring), outer] : [collapse(ring, ring), ring, outer]); });
+        return;
+      }
+      // 少的一边按比例散布到多的一边，保持左右顺序。
+      const partner = new Array(large.length).fill(null);
+      small.forEach(function (ring, i) {
+        const j = small.length === 1 ? Math.round((large.length - 1) / 2) : Math.round(i * (large.length - 1) / (small.length - 1));
+        partner[j] = ring;
+        pairs.push(flip ? [large[j], ring, outer] : [ring, large[j], outer]);
+      });
+      large.forEach(function (ring, j) {
+        if (partner[j]) return;
+        let k = 1;
+        while (!partner[j - k] && !partner[j + k]) k += 1;
+        const near = partner[j - k] || partner[j + k];
+        pairs.push(flip ? [ring, collapse(ring, near), outer] : [collapse(ring, near), ring, outer]);
+      });
+    });
+    return pairs.map(function (pair) {
+      const start = pair[0];
+      const end = align(start, pair[1]);
+      const position = (nx(start, fromExtent) + nx(pair[1], toExtent)) / 2;
+      return { from: start.points, vel: start.vel || null, to: end, position: position, outer: pair[2] };
+    });
+  }
+
+  // 一条轮廓的「零尺寸」版本：所有点收在 at 的重心上。
+  function collapse(ring, at) {
+    return {
+      points: ring.points.map(function () { return [at.cx, at.cy]; }),
+      cx: at.cx, cy: at.cy, area: ring.area, outer: ring.outer
+    };
+  }
+
+  // 旋转目标轮廓的起点，让两条轮廓（各自以重心为原点）逐点距离最小，避免变形时扭成一团。
+  // 比较前先把两条轮廓各自缩放到同样大小，大小悬殊的字母也能找到相似的起点。
+  // 先隔几个点粗找，再在最好的位置附近逐点细找，比逐个起点全量比较快得多。
+  function align(from, to) {
+    const count = from.points.length;
+    const normalize = function (ring) {
+      let sum = 0;
+      ring.points.forEach(function (p) { sum += (p[0] - ring.cx) * (p[0] - ring.cx) + (p[1] - ring.cy) * (p[1] - ring.cy); });
+      const radius = Math.sqrt(sum / count) || 1;
+      const flat = new Float64Array(count * 2);
+      ring.points.forEach(function (p, i) { flat[i * 2] = (p[0] - ring.cx) / radius; flat[i * 2 + 1] = (p[1] - ring.cy) / radius; });
+      return flat;
+    };
+    const a = normalize(from);
+    const b = normalize(to);
+    function cost(shift, step, limit) {
+      let total = 0;
+      for (let i = 0; i < count && total < limit; i += step) {
+        const j = ((i + shift) % count) * 2;
+        const dx = a[i * 2] - b[j];
+        const dy = a[i * 2 + 1] - b[j + 1];
+        total += dx * dx + dy * dy;
+      }
+      return total;
+    }
+    let coarse = 0;
+    let bestCost = Infinity;
+    for (let shift = 0; shift < count; shift += 3) {
+      const value = cost(shift, 4, bestCost);
+      if (value < bestCost) { bestCost = value; coarse = shift; }
+    }
+    let bestShift = coarse;
+    bestCost = Infinity;
+    for (let delta = -2; delta <= 2; delta += 1) {
+      const shift = (coarse + delta + count) % count;
+      const value = cost(shift, 1, bestCost);
+      if (value < bestCost) { bestCost = value; bestShift = shift; }
+    }
+    const result = [];
+    for (let i = 0; i < count; i += 1) result.push(to.points[(i + bestShift) % count]);
+    return result;
+  }
+
+  function pairLocal(state, pair, t) {
+    const motion = state.motion;
+    return Math.min(1, Math.max(0, (t - motion.wave * pair.position) / (1 - motion.wave)));
+  }
+
+  // 位置 = 起点 + (终点 − 起点)·缓动 + 起始速度·时长·h10；h10 让起点速度与转向前一致、终点速度归零。
+  function pointAt(state, pair, t) {
+    const s = pairLocal(state, pair, t);
+    const move = state.motion.ease(s);
+    const carry = pair.vel ? (s * s * s - 2 * s * s + s) * state.motion.duration * (1 - state.motion.wave) : 0;
+    return { move: move, carry: carry };
+  }
+
+  // 第 t（0–1）时刻的全部轮廓（大字容器坐标）；每对轮廓按各自的起始延迟走自己的进度。
+  function morphRings(state, t) {
+    const fo = state.fromOffset;
+    const to = state.toOffset;
+    return state.pairs.map(function (pair) {
+      const k = pointAt(state, pair, t);
+      return pair.from.map(function (p, i) {
+        const q = pair.to[i];
+        const v = pair.vel ? pair.vel[i] : null;
+        const x = p[0] + fo[0];
+        const y = p[1] + fo[1];
+        return [x + (q[0] + to[0] - x) * k.move + (v ? v[0] * k.carry : 0), y + (q[1] + to[1] - y) * k.move + (v ? v[1] * k.carry : 0)];
+      });
+    });
+  }
+
+  // 每帧直接拼路径字符串，不生成中间数组。
+  function morphPath(state, t) {
+    const fo = state.fromOffset;
+    const to = state.toOffset;
+    const parts = [];
+    state.pairs.forEach(function (pair) {
+      const k = pointAt(state, pair, t);
+      const from = pair.from;
+      const target = pair.to;
+      const vel = pair.vel;
+      for (let i = 0; i < from.length; i += 1) {
+        const x = from[i][0] + fo[0];
+        const y = from[i][1] + fo[1];
+        let nx = x + (target[i][0] + to[0] - x) * k.move;
+        let ny = y + (target[i][1] + to[1] - y) * k.move;
+        if (vel) { nx += vel[i][0] * k.carry; ny += vel[i][1] * k.carry; }
+        parts.push((i ? 'L' : 'M') + nx.toFixed(1) + ' ' + ny.toFixed(1));
+      }
+      parts.push('Z');
+    });
+    return parts.join('');
+  }
+
+  // 打断时的起点：此刻每个点的位置，以及用前后相隔半帧的两个位置算出的速度（像素/毫秒）。
+  // 点的顺序原样保留（不重新采样），速度才能逐点对上。
+  function liveRings(state) {
+    const t = Math.min(1, Math.max(0, (performance.now() - state.begin) / state.motion.duration));
+    const h = 8 / state.motion.duration;
+    const now = morphRings(state, t);
+    const before = morphRings(state, Math.max(0, t - h));
+    const span = (t - Math.max(0, t - h)) * state.motion.duration || 1;
+    return now.map(function (points, r) {
+      let cx = 0;
+      let cy = 0;
+      points.forEach(function (p) { cx += p[0]; cy += p[1]; });
+      return {
+        points: points,
+        vel: points.map(function (p, i) { return [(p[0] - before[r][i][0]) / span, (p[1] - before[r][i][1]) / span]; }),
+        cx: cx / points.length,
+        cy: cy / points.length,
+        area: ringArea(points),
+        outer: state.pairs[r].outer
+      };
+    });
+  }
+
+  function endMorph(name) {
+    if (!vmorph) return;
+    window.cancelAnimationFrame(vmorph.frame);
+    vmorph.svg.remove();
+    name.classList.remove('vmorphing', 'marquee-hold');
+    vmorph = null;
+  }
+
+  // 同一字号换名；重复文字仅用于无缝滚动，整块大字对读屏隐藏。
+  function setFooterTitle(text, animate) {
     const name = document.querySelector('.footer-name');
     if (!name) return;
-    footerTitle = text;
     const track = name.querySelector('.footer-track');
     const word = name.querySelector('.footer-word');
     let copy = name.querySelector('.footer-copy');
@@ -51,9 +468,73 @@
       copy.setAttribute('aria-hidden', 'true');
       track.appendChild(copy);
     }
-    word.textContent = text;
-    copy.textContent = text;
-    fitFooter();
+    function swap() {
+      footerTitle = text;
+      word.textContent = text;
+      copy.textContent = text;
+      fitFooter();
+    }
+    const motion = animate && !phone.matches && !reducedMotion.matches && window.FOOTER_GLYPHS;
+    if (!motion) {
+      endMorph(name);
+      swap();
+      return;
+    }
+    if (text === footerTitle) return;
+
+    // 起点：正在变形就从当前这一帧的形状接着变（只这种情况需要现算配对），
+    // 否则直接用预先算好的「旧名字 → 新名字」配对。
+    const fromText = vmorph ? null : footerTitle;
+    let liveFrom = null;
+    let fromOffset = [0, 0];
+    if (vmorph) {
+      window.cancelAnimationFrame(vmorph.frame);
+      liveFrom = liveRings(vmorph);
+    } else {
+      fromOffset = trackOffset(name);
+    }
+    swap();
+    name.classList.toggle('marquee-hold', name.classList.contains('marquee'));
+    const toOffset = trackOffset(name);
+    let pairs = null;
+    if (fromText !== null) {
+      pairs = cachedPairs(name, fromText, text);
+    } else {
+      const to = footerShape(name, text);
+      if (to && to.length && liveFrom.length) pairs = pairRings(liveFrom, to);
+    }
+    if (!pairs) {
+      endMorph(name);
+      return;
+    }
+
+    let svg = vmorph && vmorph.svg;
+    if (!svg) {
+      const ns = 'http://www.w3.org/2000/svg';
+      svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('class', 'footer-morph');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.appendChild(document.createElementNS(ns, 'path'));
+      name.appendChild(svg);
+    }
+    const path = svg.firstChild;
+    const pace = fromText === null ? VMORPH.retarget : VMORPH;
+    const begin = performance.now();
+    const state = { svg: svg, pairs: pairs, fromOffset: fromOffset, toOffset: toOffset, motion: pace, begin: begin, t: 0, frame: 0 };
+    vmorph = state;
+    name.classList.add('vmorphing');
+    path.setAttribute('d', morphPath(state, 0));
+    function step(now) {
+      if (vmorph !== state) return;
+      state.t = Math.min(1, Math.max(0, (now - begin) / pace.duration));
+      path.setAttribute('d', morphPath(state, state.t));
+      if (state.t < 1) {
+        state.frame = window.requestAnimationFrame(step);
+        return;
+      }
+      endMorph(name);
+    }
+    state.frame = window.requestAnimationFrame(step);
   }
 
   function gridCell(node) {
@@ -124,14 +605,21 @@
     const intro = grid.querySelector('.home-intro');
     let hovered = null;
     let focused = null;
-    function updateFooter() {
+    let restTimer = 0;
+    // 指向作品立即换名；离开后稍等再回到名字，相邻作品之间移动时不会先闪回。
+    function updateFooter(instant) {
       const active = hover.matches && (hovered || focused);
-      setFooterTitle(active ? active.dataset.hover : 'Zihan Zhu');
+      window.clearTimeout(restTimer);
+      if (active || instant) {
+        setFooterTitle(active ? active.dataset.hover : 'Zihan Zhu', !instant);
+        return;
+      }
+      restTimer = window.setTimeout(function () { setFooterTitle('Zihan Zhu', true); }, 160);
     }
     if (hover.addEventListener) hover.addEventListener('change', function () {
       hovered = null;
       focused = null;
-      updateFooter();
+      updateFooter(true);
     });
 
     projects.forEach(function (project, index) {
@@ -648,6 +1136,7 @@
   if (page === 'work') renderWork();
   setFooterTitle(footerTitle);
   updateLayout();
+  if (page === 'home') warmFooterMorph(Array.from(document.querySelectorAll('.project-link')).map(function (link) { return link.dataset.hover; }));
   if (page === 'home') playIntro();
   updateNavigation();
   let resizeFrame;

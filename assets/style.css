@@ -78,13 +78,20 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .site-footer a { pointer-events: auto; }
 .footer-signature { position: relative; display: flex; align-items: flex-end; gap: 12px; min-width: 0; }
 /* 最近的尺寸容器是 .page-frame，与同宽的 .site-canvas 一致。 */
-.footer-name { display: block; flex: 1; min-width: 0; overflow-x: clip; overflow-y: visible; font-family: var(--serif); font-size: 14.666cqw; line-height: .86; letter-spacing: -.02em; white-space: nowrap; }
+.footer-name { position: relative; display: block; flex: 1; min-width: 0; overflow-x: clip; overflow-y: visible; font-family: var(--serif); font-size: 14.666cqw; line-height: .86; letter-spacing: -.02em; white-space: nowrap; font-variant-ligatures: none; }
 .footer-track { display: flex; width: max-content; }
 .footer-word { display: block; flex: none; }
 .footer-copy { display: none; }
 .marquee .footer-word { padding-right: .4ch; }
 .marquee .footer-copy { display: block; }
 .marquee .footer-track { animation: marquee-left var(--marquee-duration) linear infinite; }
+.marquee-hold .footer-track { animation-play-state: paused; }
+/* 换名时用一层 SVG 画出逐点插值的字形轮廓，变形期间隐藏真实文字，结束后删掉这一层。 */
+.footer-morph { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: visible; fill: currentColor; pointer-events: none; will-change: transform; }
+.vmorphing .footer-track { visibility: hidden; }
+/* 量字形位置用的隐藏副本：不显示、不占位、不滚动。 */
+.footer-measure { position: absolute; top: 0; left: 0; flex: none; visibility: hidden; pointer-events: none; }
+.footer-measure .footer-track { animation: none !important; }
 .cv-link { display: flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; border: 1px solid var(--ink); border-radius: 50%; font-size: 11px; }
 .footer-meta { display: grid; grid-template-columns: 1fr auto auto; gap: 12px 40px; align-items: start; padding-top: 28px; font-size: 13px; line-height: 1.7; }
 .footer-meta p { min-width: 0; }
@@ -93,8 +100,10 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
 @keyframes blinker { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 
 @media (hover: hover) {
-  .project-link img { filter: grayscale(1); mix-blend-mode: multiply; transition: filter .3s ease-out; }
-  .project-link:hover img, .project-link:focus-within img { filter: grayscale(0); mix-blend-mode: normal; }
+  /* 始终正片叠底，变彩色只过渡滤镜，避免混合模式切换的跳变；图在框内轻微放大。 */
+  .project-link .media-tile { overflow: hidden; }
+  .project-link img { filter: grayscale(1); mix-blend-mode: multiply; transform: scale(1); transition: filter .7s cubic-bezier(.2, .7, .1, 1), transform .9s cubic-bezier(.2, .7, .1, 1); }
+  .project-link:hover img, .project-link:focus-within img { filter: grayscale(0); transform: scale(1.025); }
   .nav-link:hover, .text-link:hover, .contact-links a:hover, .footer-meta a:hover, .project-pagination a:hover, .cv-link:hover { animation: blinker .5s linear infinite; }
 }
 
