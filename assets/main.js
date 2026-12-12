@@ -567,6 +567,7 @@
     return luminance < .18 ? '#D8D8D3' : '#141414';
   }
 
+  // 图片直接放进格子，首帧就在 DOM 里，页面过渡能拿到它；加载失败才换成占位。
   function media(path, label, tone, alt) {
     const box = element('div', 'media-tile');
     box.style.setProperty('--tone', tone || '#DFDFD8');
@@ -577,21 +578,60 @@
       box.setAttribute('aria-label', alt + '（图片占位）');
       box.dataset.fallback = 'true';
     }
-    fallback();
-    if (typeof path === 'string' && path.trim()) {
-      const image = document.createElement('img');
-      image.alt = alt;
-      image.decoding = 'async';
-      image.addEventListener('load', function () {
-        box.replaceChildren(image);
-        box.removeAttribute('role');
-        box.removeAttribute('aria-label');
-        delete box.dataset.fallback;
-      }, { once: true });
-      image.addEventListener('error', fallback, { once: true });
-      image.src = path;
+    if (typeof path !== 'string' || !path.trim()) {
+      fallback();
+      return box;
     }
+    const image = document.createElement('img');
+    image.alt = alt;
+    image.decoding = 'async';
+    image.addEventListener('error', fallback, { once: true });
+    image.src = path;
+    box.appendChild(image);
     return box;
+  }
+
+  // 首页图标和详情页主图共用一个过渡名，浏览器在两页之间把它放大或缩回。
+  const HERO = 'project-hero';
+  function projectIdFrom(url) {
+    try {
+      const parsed = new URL(url, window.location.href);
+      return /work\.html$/.test(parsed.pathname) ? parsed.searchParams.get('id') : null;
+    } catch (error) { return null; }
+  }
+  function nameHomeTile(id) {
+    document.querySelectorAll('.project-link img').forEach(function (image) { image.style.removeProperty('view-transition-name'); });
+    if (!id) return;
+    const link = document.querySelector('.project-link[data-project-id="' + CSS.escape(id) + '"]');
+    const image = link && link.querySelector('img');
+    if (image && link.getBoundingClientRect().bottom > 0 && link.getBoundingClientRect().top < window.innerHeight) image.style.viewTransitionName = HERO;
+  }
+  function setupHeroTransition() {
+    // 地址栏跳转等情况浏览器会跳过过渡，并让这些 promise 失败；接住它们，免得控制台报错。
+    const quiet = function (event) {
+      const transition = event.viewTransition;
+      if (!transition) return;
+      [transition.ready, transition.finished, transition.updateCallbackDone].forEach(function (promise) {
+        if (promise) promise.catch(function () {});
+      });
+    };
+    window.addEventListener('pageswap', quiet);
+    window.addEventListener('pagereveal', quiet);
+    if (page === 'home') {
+      // 离开首页：只给要去的那个作品命名；回到首页：给刚看过的作品命名。
+      window.addEventListener('pageswap', function (event) {
+        const target = event.activation && event.activation.entry ? projectIdFrom(event.activation.entry.url) : null;
+        nameHomeTile(target);
+      });
+      window.addEventListener('pagereveal', function (event) {
+        const from = window.navigation && window.navigation.activation && window.navigation.activation.from;
+        nameHomeTile(event.viewTransition && from ? projectIdFrom(from.url) : null);
+        if (event.viewTransition) {
+          const clear = function () { nameHomeTile(null); };
+          event.viewTransition.finished.then(clear, clear);
+        }
+      });
+    }
   }
 
   function renderHome() {
@@ -673,7 +713,8 @@
       setPlacement(link, home, mobile);
       const figure = element('figure');
       const label = index === 0 ? '[代表产品渲染]' : '[' + project.category + ' · 封面]';
-      figure.appendChild(media(project.cover, label, home.tone, project.title + ' · ' + project.category + ' 封面'));
+      if (project.icon) link.classList.add('is-icon');
+      figure.appendChild(media(project.icon || project.cover, label, home.tone, project.title + ' · ' + project.category + ' 封面'));
       const caption = element('figcaption', 'project-caption');
       const category = element('span', 'caption-category', project.category);
       category.lang = 'en';
@@ -719,6 +760,17 @@
     footerTitle = projectName(project);
     document.title = project.title + ' · ' + project.category + ' · 朱子涵';
     document.querySelector('meta[name="description"]').content = project.summary + ' — ' + project.category + '，朱子涵 Zihan Zhu。';
+    const hero = element('section', 'work-hero module-grid' + (project.icon ? ' is-icon' : ''));
+    hero.setAttribute('aria-label', '作品主图');
+    const heroFigure = element('figure', 'work-hero-figure');
+    const heroImage = document.createElement('img');
+    heroImage.alt = project.title + ' · ' + project.category;
+    heroImage.src = project.icon || project.cover;
+    heroImage.style.viewTransitionName = HERO;
+    heroFigure.appendChild(heroImage);
+    hero.appendChild(heroFigure);
+    main.appendChild(hero);
+
     const intro = element('section', 'work-intro module-grid');
     intro.setAttribute('aria-label', '作品介绍');
     const heading = element('div', 'work-heading text-panel');
@@ -749,10 +801,19 @@
     ];
     let desktopRows = 0;
     let mobileRows = 0;
-    (Array.isArray(project.images) ? project.images : []).forEach(function (path, imageIndex) {
-      const desktop = placements[imageIndex] || { col: imageIndex % 2 ? 8 : 2, row: 14 + (imageIndex - 3) * 7, w: 8, h: 6 };
-      const mobile = { col: imageIndex % 3 === 2 ? 2 : 1, row: imageIndex * 4 + 1, w: imageIndex % 3 === 0 ? 4 : 3, h: 3 };
-      const figure = element('figure', 'work-image');
+    // 有 gallery 的作品按图片原比例手排，整图显示；手机上整宽依次排列。
+    const curated = Array.isArray(project.gallery) && project.gallery.length;
+    let mobileNext = 1;
+    (curated ? project.gallery : Array.isArray(project.images) ? project.images : []).forEach(function (item, imageIndex) {
+      const path = curated ? item.src : item;
+      let desktop = placements[imageIndex] || { col: imageIndex % 2 ? 8 : 2, row: 14 + (imageIndex - 3) * 7, w: 8, h: 6 };
+      let mobile = { col: imageIndex % 3 === 2 ? 2 : 1, row: imageIndex * 4 + 1, w: imageIndex % 3 === 0 ? 4 : 3, h: 3 };
+      if (curated) {
+        desktop = { col: item.col, row: item.row, w: item.w, h: item.h };
+        mobile = { col: 1, row: mobileNext, w: 4, h: Math.max(2, Math.round(4 * item.h / item.w)) };
+        mobileNext += mobile.h + 1;
+      }
+      const figure = element('figure', 'work-image' + (curated ? ' is-whole' : ''));
       setPlacement(figure, desktop, mobile);
       figure.appendChild(media(path, '[' + project.title.replace(/^\[|\]$/g, '') + ' · 图 ' + String(imageIndex + 1).padStart(2, '0') + ']', project.home && project.home.tone, project.title + ' · 作品图 ' + (imageIndex + 1)));
       gallery.appendChild(figure);
@@ -1056,7 +1117,7 @@
     const cell = gridCell(intro);
     if (!cell) return;
     function rows(node) { return Math.max(1, Math.ceil(node.getBoundingClientRect().height / cell)); }
-    const titleRow = phone.matches ? 3 : 2;
+    const titleRow = 1;
     const titleRows = rows(heading);
     const metaRow = phone.matches ? titleRow + titleRows + 1 : titleRow;
     const metaRows = rows(metadata);
@@ -1134,6 +1195,7 @@
     renderHome();
   }
   if (page === 'work') renderWork();
+  setupHeroTransition();
   setFooterTitle(footerTitle);
   updateLayout();
   if (page === 'home') warmFooterMorph(Array.from(document.querySelectorAll('.project-link')).map(function (link) { return link.dataset.hover; }));

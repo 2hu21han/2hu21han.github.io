@@ -124,10 +124,23 @@ window.PROJECTS = [
     award: "Ideas4Wood 决赛入围",
     tools: ["Rhino", "KeyShot", "Illustrator", "Photoshop"],
     summary: "产品设计课上为意大利家具品牌 Carpanelli 做的一把矮椅。整个框架由圆截面的金属弯管组成，两段框架在座面下方用一个环扣连在一起。这件作品进入了 Ideas4Wood 的决赛。",
-    description: "动手之前，我先整理了一批意大利家具品牌的椅子，包括 Turri、EmmeMobili、Porro、Bonaldo、Molteni&C、Poliform、Cassina、B&B Italia 等。看得越多，越发现好椅子常常赢在一个处理得很干净的细节上：Bonaldo 的 Remo 把前后腿连成一对船桨，Molteni&C 的 Woody 整体胶合，看不到一颗螺丝。\n\n草图从很散的线条开始，有一体成型的曲面壳，也有折线和弯管，最后留下的是一根管子弯出整个轮廓的做法：两侧是落地的雪橇形底框，靠背和座面挂在另一段框架上。\n\n两段框架交汇的地方，我没有让它们简单地碰在一起，而是让一根管子绕着另一根弯出一个环，把两部分扣住。这个环扣是整把椅子的重点，我单独做了白模和近景渲染来推敲它的大小和弧度。\n\n椅子坐得比较低，适合放松地靠着。座面和靠背做了深酒红和黑色两个版本，金属框架是深色的。",
+    description: "动手之前，我先整理了一批意大利家具品牌的椅子，包括 Turri、EmmeMobili、Porro、Bonaldo、Molteni&C、Poliform、Cassina、B&B Italia 等。看得越多，越发现好椅子常常赢在一个处理得很干净的细节上：Bonaldo 的 Remo 把前后腿连成一对船桨，Molteni&C 的 Woody 整体胶合，看不到一颗螺丝。\n\n草图从很散的线条开始，有一体成型的曲面壳，也有折线和弯管，最后留下的是一根管子弯出整个轮廓的做法：两侧是落地的雪橇形底框，靠背和座面挂在另一段框架上。\n\n两段框架交汇的地方，我没有让它们简单地碰在一起，而是让一根管子绕着另一根弯出一个环，把两部分扣住。这个环扣是整把椅子的重点，我单独做了白模和近景渲染来推敲它的大小和弧度。\n\n椅子坐得比较低，适合放松地靠着。座面和靠背做过深酒红和黑色两个版本。这里的图是后来重新渲染的抛光不锈钢框架、深酒红座面版本。",
     cover: "images/carpanelli-cover.jpg",
-    images: ["images/carpanelli-05.jpg", "images/carpanelli-04.jpg", "images/carpanelli-02.jpg", "images/carpanelli-03.jpg", "images/carpanelli-01.jpg"],
-    home: { col: 15, row: 6, w: 1, h: 1, tone: "#E6E4E1" }
+    icon: "images/icons/carpanelli.webp",
+    images: ["images/carpanelli-r-ainterior.jpg", "images/carpanelli-r-e1.jpg", "images/carpanelli-r-b.jpg", "images/carpanelli-02.jpg", "images/carpanelli-03.jpg", "images/carpanelli-r-c1.jpg", "images/carpanelli-r-c2.jpg", "images/carpanelli-r-e2.jpg", "images/carpanelli-r-e3.jpg", "images/carpanelli-r-d.jpg"],
+    gallery: [
+      { src: "images/carpanelli-r-ainterior.jpg", col: 2, row: 1, w: 7, h: 8 },
+      { src: "images/carpanelli-r-e1.jpg", col: 11, row: 4, w: 4, h: 5 },
+      { src: "images/carpanelli-r-b.jpg", col: 3, row: 10, w: 12, h: 4 },
+      { src: "images/carpanelli-02.jpg", col: 2, row: 15, w: 6, h: 4 },
+      { src: "images/carpanelli-03.jpg", col: 10, row: 16, w: 6, h: 4 },
+      { src: "images/carpanelli-r-c1.jpg", col: 3, row: 21, w: 5, h: 5 },
+      { src: "images/carpanelli-r-c2.jpg", col: 10, row: 23, w: 4, h: 4 },
+      { src: "images/carpanelli-r-e2.jpg", col: 2, row: 28, w: 8, h: 6 },
+      { src: "images/carpanelli-r-e3.jpg", col: 12, row: 31, w: 4, h: 3 },
+      { src: "images/carpanelli-r-d.jpg", col: 5, row: 35, w: 8, h: 6 }
+    ],
+    home: { col: 14, row: 6, w: 2, h: 2, tone: "#E6E4E1" }
   },
   {
     id: "nuvola",

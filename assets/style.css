@@ -104,8 +104,26 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .project-link .media-tile { overflow: hidden; }
   .project-link img { filter: grayscale(1); mix-blend-mode: multiply; transform: scale(1); transition: filter .7s cubic-bezier(.2, .7, .1, 1), transform .9s cubic-bezier(.2, .7, .1, 1); }
   .project-link:hover img, .project-link:focus-within img { filter: grayscale(0); transform: scale(1.025); }
+  /* 透明底图标本身没有底色，不需要正片叠底；放大时投影也不被格子裁掉。 */
+  .project-link.is-icon .media-tile { overflow: visible; }
+  .project-link.is-icon img { mix-blend-mode: normal; }
+  .project-link.is-icon:hover img, .project-link.is-icon:focus-within img { transform: scale(1.06); }
   .nav-link:hover, .text-link:hover, .contact-links a:hover, .footer-meta a:hover, .project-pagination a:hover, .cv-link:hover { animation: blinker .5s linear infinite; }
 }
+
+/* 透明底图标完整显示物件，不裁切。 */
+.project-link.is-icon img { object-fit: contain; }
+
+/* 详情页主图：与首页图标同名过渡，点击后图标放大落到这里。 */
+.work-hero { grid-template-rows: repeat(8, var(--cell)); }
+.work-hero-figure { grid-column: 4 / span 10; grid-row: 2 / span 7; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
+.work-hero-figure img { width: auto; height: 100%; max-width: 100%; object-fit: contain; }
+.work-hero:not(.is-icon) .work-hero-figure { grid-column: 6 / span 6; grid-row: 2 / span 6; }
+
+@view-transition { navigation: auto; }
+::view-transition-group(project-hero) { z-index: 50; animation-duration: .8s; animation-timing-function: cubic-bezier(.2, .7, .1, 1); }
+::view-transition-old(project-hero), ::view-transition-new(project-hero) { height: 100%; object-fit: contain; animation-duration: .5s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .45s; }
 
 /* 详情标题区由 JS 根据实际文字高度分配整数行，长说明也不会压住图集。 */
 .work-intro { grid-template-rows: repeat(var(--intro-rows, 6), var(--cell)); }
@@ -120,6 +138,7 @@ img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .work-copy p + p { margin-top: 20px; color: var(--secondary); }
 .work-gallery { grid-template-rows: repeat(var(--gallery-rows, 27), var(--cell)); }
 .work-image { grid-column: var(--col) / span var(--w); grid-row: var(--row) / span var(--h); }
+.work-image.is-whole img { object-fit: contain; }
 .project-pagination { min-height: calc(2 * var(--cell)); align-items: start; padding-top: calc(var(--cell) / 2); }
 .project-pagination a { align-self: start; display: block; background: var(--paper); padding: 0 12px 12px 0; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
 .project-pagination a:first-child { grid-column: 2 / span 5; }
@@ -213,6 +232,8 @@ html.intro-pending { background: var(--ink); }
   .footer-meta p { grid-column: 1 / -1; font-size: 13px; }
   .footer-meta a { grid-column: span 2; justify-self: start; }
   .intro-title { transform: translate(var(--intro-target-x), var(--intro-target-y)) scale(var(--intro-target-scale)); transition: none; }
+  .work-hero { grid-template-rows: repeat(7, var(--cell)); }
+  .work-hero-figure, .work-hero:not(.is-icon) .work-hero-figure { grid-column: 1 / -1; grid-row: 3 / span 4; }
   .work-heading { grid-column: 1 / -1; }
   .work-heading h1 { font-size: 32px; }
   .work-heading .title-english { font-size: 48px; }
@@ -241,6 +262,7 @@ html.intro-pending { background: var(--ink); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
   .marquee .footer-track { width: 100%; animation: none; }
   .marquee .footer-word { flex: 1; min-width: 0; padding-right: 0; overflow: hidden; text-overflow: ellipsis; }
